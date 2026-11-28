@@ -395,6 +395,8 @@ inject bugs to confirm the suite catches them.
 * [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md): methodology and full results.
 * [`docs/CHANGELOG.md`](docs/CHANGELOG.md): what changed and why, including the deprecations.
 
+* (Still working on these, but leaving them for now so I don't forget)
+
 ## License
 
 An MIT-based license with an attribution requirement for monetised products. See [`LICENSE`](LICENSE) for the exact terms.
