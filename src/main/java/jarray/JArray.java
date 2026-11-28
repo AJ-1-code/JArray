@@ -10,69 +10,6 @@ import java.util.Objects;
 
 /**
  * A dynamically sized, typed, N-dimensional array for Java.
- *
- * <p>A {@code JArray} stores primitives natively (no boxing), can hold elements of different types in one array,
- * grows on demand like a list, and can be viewed as an N-dimensional grid that you can {@link #slice slice},
- * {@link #transpose() transpose}, {@link #reshape reshape} and copy in bulk.
- *
- * <h2>Storage</h2>
- * <ul>
- *   <li><b>Uniform</b> arrays (all elements of one of the eight primitive types) live in one primitive backing
- *       array. At large sizes the cost per element equals a plain primitive array (4 bytes per {@code int}).</li>
- *   <li><b>Mixed</b> arrays (different types, or objects and {@code null}) additionally keep a compact (type, index)
- *       entry per element. The array switches between the two modes automatically; every value and its type is
- *       preserved. Any non-primitive value is stored as an {@code OBJECT}.</li>
- * </ul>
- *
- * <h2>Shapes</h2>
- * <p>{@code new JArray(n)} is a growable 1-D array with initial <em>capacity</em> n and size 0.
- * {@code new JArray(rows, cols)} reserves a fixed 2-D shape that you fill by appending in row-major order; it has
- * no readable elements until you do. To get a ready-to-use grid, call {@link #zeros} or {@link #filled}.
- * N-D arrays have a fixed shape: they can be appended to until full, but cannot grow.
- *
- * <h2>Views versus copies</h2>
- * <ul>
- *   <li>{@link #view()}, {@link #slice}, {@link #select}, {@link #transpose()}, {@link #squeeze()} and
- *       {@link #expandDims} return <b>views</b>: they share the original's data, so writing through a view
- *       changes the original. Views cannot change size.</li>
- *   <li>A view is invalidated by a structural change to its owner (add, insert, remove, clear...); using it
- *       afterwards throws {@link java.util.ConcurrentModificationException}. Overwriting elements is not
- *       structural.</li>
- *   <li>{@link #reshape} returns a view when the data is contiguous, but <b>silently returns a copy</b> when the
- *       source is a non-contiguous view (for example a transposed array). Both report {@link #isView()} as true;
- *       do not rely on write-through after reshaping a non-contiguous view.</li>
- *   <li>{@link #copy()}, {@link #flatten()} and {@link #concat} return independent owners (object elements are
- *       shared references, i.e. the copy is shallow).</li>
- * </ul>
- *
- * <h2>Semantics worth knowing</h2>
- * <ul>
- *   <li><b>Typed getters are strict.</b> {@code getDouble} on an {@code INT} element throws
- *       {@link IllegalStateException}; there is no widening. Use {@link #get} or {@link #getType} if the type is
- *       not known.</li>
- *   <li><b>Equality is type-sensitive.</b> {@link #indexOf}, {@link #contains}, {@link #count}, {@link #remove}
- *       and {@link #equals} compare boxed values with {@code equals}: {@code Integer 1} is not {@code Long 1};
- *       {@code NaN} equals {@code NaN}; {@code -0.0} does not equal {@code 0.0}.</li>
- *   <li><b>Flat order is row-major.</b> {@link #getFlat}, {@link #iterator()}, {@link #reverse()}, {@link #insert},
- *       {@link #removeAt} and the {@code indexOf} family use the logical row-major order. Inserting into or
- *       removing from an N-D array shifts that flat order but does not change the declared shape, so a removal
- *       leaves the array partially filled.</li>
- *   <li><b>Errors are explicit.</b> Out-of-range indices throw {@link IndexOutOfBoundsException}, a wrong number of
- *       coordinates or an invalid shape throws {@link IllegalArgumentException}, and operations that need a full
- *       array on a partially filled one throw {@link IllegalStateException}. Failed calls leave the array
- *       unchanged.</li>
- *   <li><b>Not thread-safe.</b> Synchronise externally if an array is shared between threads.</li>
- * </ul>
- *
- * <h2>Setters</h2>
- * <p>The index-first {@code setAt} methods are the supported way to write elements. The older value-first
- * {@code set} / {@code setInt}... methods are deprecated because, with two {@code int} arguments, swapping them
- * compiles and silently writes to the wrong cell.
- *
- * <h2>Choosing it</h2>
- * <p>JArray is a convenience container: it is not faster than primitive arrays, and it has no arithmetic. Use
- * primitive arrays when you need maximum speed, {@code ArrayList} for object collections, a primitive-collections
- * library for the smallest list overhead, and a numerics library for linear algebra. See the project README.
  */
 public class JArray implements Iterable<Object> {
 
