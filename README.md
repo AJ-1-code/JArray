@@ -1,4 +1,4 @@
-\# JArray
+# JArray
 
 [![JitPack](https://jitpack.io/v/AJ-1-code/JArray.svg)](https://jitpack.io/#AJ-1-code/JArray)
 
