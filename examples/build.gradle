@@ -1,0 +1,40 @@
+
+// Runnable, tested examples comparing plain Java with JArray.
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+dependencies {
+    implementation project(':')
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.register('dungeon', JavaExec) {
+    group = 'examples'
+    description = 'Runs the Dungeon example'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jarray.examples.DungeonExample'
+}
+
+tasks.register('repo', JavaExec) {
+    group = 'examples'
+    description = 'Runs the repository statistics example'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jarray.examples.RepoStatsExample'
+}

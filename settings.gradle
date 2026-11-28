@@ -1,1 +1,3 @@
 rootProject.name = 'JArray'
+include 'benchmarks'
+include 'examples'

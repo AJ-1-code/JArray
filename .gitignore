@@ -4,3 +4,8 @@ bin/
 *.class
 .idea/
 .vscode/
+
+# local benchmark scratch (sandbox runs are not publishable)
+benchmarks/results/parts-*/
+benchmarks/results/*.tmp
+benchmarks/results/quick-*

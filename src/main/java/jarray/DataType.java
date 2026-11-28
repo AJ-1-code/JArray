@@ -1,5 +1,6 @@
 package jarray;
 
+/** The element types a {@link JArray} stores natively (the eight primitives) plus {@code OBJECT} for everything else, including {@code null}. */
 public enum DataType {
 
     BYTE,
@@ -38,6 +39,7 @@ public enum DataType {
         return VALUES[Storage.codeOf(value)];
     }
 
+    /** Whether this type is one of the eight primitives (everything except {@code OBJECT}). */
     public boolean isPrimitive() {
         return this != OBJECT;
     }

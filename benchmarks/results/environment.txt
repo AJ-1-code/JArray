@@ -1,0 +1,6 @@
+date: 2026-11-28T15:17:54
+os: Microsoft Windows 11 Home
+cpu: AMD Ryzen 7 5825U with Radeon Graphics         
+cores/threads: 8 / 16
+ram_gb: 13.8
+java: openjdk version "25.0.1" 2025-10-21 LTS

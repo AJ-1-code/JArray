@@ -1,0 +1,48 @@
+// Standalone JMH benchmark module. Depends on the library under test (the root project) so the SAME
+// benchmark sources can be pointed at any JArray build (see README.md, "Comparing versions").
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+def jmhVersion = '1.37'
+
+dependencies {
+    implementation project(':')
+    implementation project(':examples')
+    // Established-library reference for the matrix example
+    implementation 'org.apache.commons:commons-math3:3.6.1'
+    implementation "org.openjdk.jmh:jmh-core:${jmhVersion}"
+    // Peers for PeerBench: the realistic competitors of a dynamic primitive list.
+    implementation 'it.unimi.dsi:fastutil:8.5.15'
+    implementation 'org.eclipse.collections:eclipse-collections-api:11.1.0'
+    implementation 'org.eclipse.collections:eclipse-collections:11.1.0'
+    annotationProcessor "org.openjdk.jmh:jmh-generator-annprocess:${jmhVersion}"
+}
+
+// ./gradlew :benchmarks:jmh -PjmhArgs="<JMH command line>"
+tasks.register('jmh', JavaExec) {
+    group = 'benchmark'
+    description = 'Runs JMH benchmarks. Pass JMH CLI options via -PjmhArgs="..."'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.openjdk.jmh.Main'
+    args = (project.findProperty('jmhArgs') ?: '').toString().split(' ').findAll { !it.isEmpty() }
+}
+
+// ./gradlew :benchmarks:memoryReport  (serial GC + fixed heap for stable retained-size numbers)
+tasks.register('memoryReport', JavaExec) {
+    group = 'benchmark'
+    description = 'Prints the memory comparison report (allocated vs retained vs per-instance overhead)'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jarray.bench.MemoryReport'
+    jvmArgs = ['-Xms3g', '-Xmx3g', '-XX:+UseSerialGC']
+}
