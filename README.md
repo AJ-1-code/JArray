@@ -1,6 +1,6 @@
 # JArray
 
-[![JitPack](https://jitpack.io/v/AJ-1-code/JArray.svg)](https://jitpack.io/#AJ-1-code/JArray)
+[![](https://jitpack.io/v/AJ-1-code/JArray.svg)](https://jitpack.io/#AJ-1-code/JArray)
 
 **A dependency-free, dynamically sized, typed, N-dimensional array for Java.**
 
