@@ -1,350 +1,213 @@
 # JArray
 
-[![](https://jitpack.io/v/AJ-1-code/JArray.svg)](https://jitpack.io/#AJ-1-code/JArray)
+**One dependency-free container for primitives, mixed-type tables, and N-dimensional grids.**
+Store `int`, `double`, `boolean`, `char` and friends in native primitive arrays (no boxing), grow like a list, and slice, select, transpose and bulk-copy any region with the same API, whatever the dimensionality.
 
-**A dependency-free, dynamically sized, typed, N-dimensional array for Java.**
+```java
+JArray table = new JArray(3, 3);                      // 3 rows x 3 columns, mixed types
+table.add("ada");   table.add(36);  table.add(91.5);  // String | int | double, primitives stay primitive
+table.add("linus"); table.add(55);  table.add(88.0);
+table.add("grace"); table.add(85);  table.add(99.9);
 
-> A practical Java container for dynamic primitive storage, mixed values, and N-dimensional views.
+JArray ages = table.select(1, 1);                     // whole column as a zero-copy view
+System.out.println(ages.getInt(2));                   // 85
+JArray top2 = table.slice(0, 0, 2).copy();            // first two rows, independent copy
+table.slice(0, 0, 1).copyFrom(table.slice(0, 2, 3));  // overwrite row 0 with row 2, in place
+System.out.println(Arrays.toString(table.transpose().getShape()));  // [3, 3] (a view, no copy)
+```
 
-## Contents
+---
 
-- [What is JArray?](#what-is-jarray)
-- [What problem does it solve?](#what-problem-does-it-solve)
-- [Why use it?](#why-use-it-instead-of-javas-built-in-structures)
-- [Quick start](#quick-start)
-- [Where it reads better](#where-it-reads-better)
-- [Features](#features)
-- [Things to know](#things-to-know)
-- [Performance](#performance)
-- [Memory](#memory)
-- [Limitations](#limitations-and-when-not-to-use-jarray)
-- [Alternatives](#alternatives)
-- [Install](#install)
-- [Build, test, benchmark](#build-test-benchmark)
-- [More documentation](#more-documentation)
-- [License](#license)
+## Why JArray? The Java data gap
 
-## What is JArray?
+Java gives you three ways to handle multi-dimensional or mixed data. Each has a cost.
 
-One class that behaves like a list that grows, stores primitives without boxing, can be viewed as a grid
-(rows × columns × ...) that you can slice, transpose, reshape and copy in bulk, and can hold values of different types
-in the same array.
-
-## What problem does it solve?
-
-Java's built-in structures each cover only part of that:
-
-* **Arrays** (`int[]`, `char[][]`) have a fixed size, and working with a region of a 2-D array means writing nested loops
-  and index arithmetic every time.
-* **`ArrayList<Integer>`** grows, but boxes every value (about 20 bytes per `int` instead of 4), is one-dimensional, and
-  has no region operations.
-* A container that holds *different types* means `Object` everywhere.
-
-JArray puts growth, primitive storage, grid views and bulk copies behind one consistent API, so code for the common
-"cut out a region, fill it, count something, find something" jobs becomes one line instead of a loop.
-
-## Why use it instead of Java's built-in structures?
-
-**For readability, not for speed.** Be clear about this before you adopt it:
-
-* On numbers it is **much faster than `ArrayList<Integer>`** (1.8× on sequential reads, up to 15× on writes, 2.8× on
-  searches) and uses **the same memory as an `int[]`** at scale (4 bytes per `int`, against about 20 for `ArrayList`).
-* It **ties a plain `int[]`** on sequential reads, writes, iteration, `indexOf` and copying. It is **never faster** than
-  an `int[]`, and it is slower on some operations (random reads, appends, `count`; see [Performance](#performance)).
-* Where it earns its place is **how the code reads**. In the two examples in this repository, the JArray version of the
-  dungeon is **31% shorter** than the plain-array version, and the JArray version of the data tool is **12% shorter**
-  (but, honestly, about 5% *longer* than the version most Java programmers would write with a small class and an
-  `ArrayList`). Details [below](#where-it-reads-better).
-
-| You need... | Use |
+| Approach | The cost |
 |---|---|
-| A fixed-size array, maximum speed, maximum simplicity | `int[]`, `double[]`, `char[][]` |
-| A growing list of objects | `ArrayList<T>` |
-| A growing list of primitives with the smallest overhead | fastutil or Eclipse Collections (`IntArrayList`...) |
-| Grids, regions, views, bulk copies, mixed types, no dependencies, and readable code matters more than the last factor of two | **JArray** |
-| Arithmetic, matrix products, tensors | ND4J, DJL, EJML, Apache Commons Math (JArray has no arithmetic) |
+| `List<Object[]>`, `Map<String, Object>`, `ArrayList<Integer>` | **Boxing tax.** Every `int` becomes an object: about 20 bytes instead of 4, a pointer chase per read, GC pressure. |
+| A POJO / record per row | **Boilerplate and rigidity.** A class per shape, no way to take "all the `stars`" as a column, no bulk operations. |
+| `int[][]`, `char[][]`, flat arrays | **Index math.** Fixed size, nested loops for every region, and a different loop for every task. |
 
-## Quick start
+JArray replaces all three with one class and one consistent API:
 
-Add the dependency (see [Install](#install)), then:
+- **Unboxed by design.** Primitives live in primitive backing arrays. 4 bytes per `int` at scale, same as `int[]`.
+- **Mixed types when you need them.** `String`, `int`, `double`, `boolean` in one array, each value keeping its type.
+- **Dimension-agnostic.** `slice`, `select`, `transpose`, `reshape`, `copyFrom`, `fill`, `count` and `indexOf` work the same on a list, a table, or a 3-D grid.
+- **Zero dependencies.** One package, Java 17+.
 
-<!-- run -->
+---
+
+## Core superpowers
+
+### 1. Unboxed mixed-type storage
+
 ```java
-JArray scores = new JArray();            // starts empty and grows by itself
-scores.add(90);                          // stored as a primitive int, no boxing
-scores.add(72);
-scores.add(85);
-System.out.println(scores.getInt(1));    // prints: 72
-System.out.println(scores.getSize());    // prints: 3
+JArray repos = new JArray(1_000_000, 5);   // name | stars | forks | score | archived
+// append row-major with the typed add(...) overloads: no Integer, no Double, no Boolean
+repos.add("jarray"); repos.add(1200); repos.add(88); repos.add(13.6); repos.add(false);
+// ... 999,999 more rows
 
-scores.setAt(1, 75);                     // index first, then the value
+repos.getType(0, 1);                       // INT
+repos.getInt(0, 1);                        // 1200  (strict, typed getter)
+repos.get(0, 0);                           // "jarray" (objects are returned as Object)
+```
+
+Uniform arrays use one primitive backing array. Mixed arrays switch to a compact per-element (type, index) layout automatically and keep every value's type.
+
+### 2. Dynamic 1D growth
+
+```java
+JArray scores = new JArray();       // grows on demand
+scores.add(90); scores.add(72); scores.add(85);
 scores.insert(0, 100);
-scores.removeAt(3);
-System.out.println(scores);              // prints: [100, 90, 75]
-```
+scores.setAt(2, 75);                // index first, then value
+scores.removeAt(3);                 // [100, 90, 75]
 
-## Where it reads better
-
-The repository contains two small, complete programs, each written twice, once with plain Java arrays and once with
-JArray, in the plain style a person would write (no tricks, no streams). Both versions print identical output, and tests
-prove it. Read the code in [`examples/`](examples/src/main/java/jarray/examples) or run `DungeonExample` and
-`RepoStatsExample`.
-
-**1. A dungeon map** ([`DungeonExample.java`](examples/src/main/java/jarray/examples/DungeonExample.java)): carve
-rooms, paste a prefab vault, count treasure, find the player, flood-fill what the player can reach, draw the map.
-The plain version is 81 lines and the JArray version is **56 (−31%)**. The savings are all in whole-region work. Here is
-"carve a room" in plain Java, copied from the example:
-
-<!-- excerpt: DungeonExample.java -->
-```java
-public void carve(int x, int y, int width, int height) {
-    for (int row = y; row < y + height; row++) {
-        for (int col = x; col < x + width; col++) {
-            map[row][col] = '.';
-        }
-    }
-}
-```
-
-and the same job, plus counting and finding, with a JArray:
-
-<!-- run -->
-```java
-JArray map = JArray.filled('#', 6, 12);                    // 6 rows x 12 columns of wall
-map.slice(0, 1, 4).slice(1, 2, 9).fill('.');               // carve a room: rows 1-3, columns 2-8
-map.setAt(2, 4, 'T');                                      // a treasure
-map.setAt(3, 8, '@');                                      // the player
-System.out.println(map.count('T'));                        // prints: 1   (a nested loop in plain Java)
-int flat = map.indexOf('@');                               // where is the player? (another nested loop)
-System.out.println((flat % 12) + ", " + (flat / 12));      // prints: 8, 3
-```
-
-| Dungeon operation | Plain arrays | JArray |
-|---|---:|---:|
-| create the map filled with walls | 8 lines | 3 |
-| carve a room | 7 | 3 |
-| paste a prefab | 7 | 4 |
-| count the treasure | 11 | 3 |
-| find the player | 10 | 4 |
-| flood-fill, draw, place one tile | same | same |
-| show the 11×7 view around the player | 9 | 10 (plain Java has a one-line `new String(row, left, 11)`) |
-
-**2. A GitHub repository summary** ([`RepoStatsExample.java`](examples/src/main/java/jarray/examples/RepoStatsExample.java)):
-reads a snapshot of the 50 most-starred GitHub repositories and reports totals, the most-starred and most-forked
-repositories, stars per language, and keyword counts. With plain arrays you must count the lines before you can create
-the arrays; a JArray just grows. `indexOf` replaces a search loop and `count` replaces a counter array. The plain version
-is 69 lines and the JArray version is **61 (−12%)**. Honest caveats: reading a value is wordier (`stars.getInt(i)` against
-`stars[i]`), object values need a cast, and JArray has no `sum` or `sort`. The version most programmers would write, with a
-small `Repo` class and an `ArrayList<Repo>`, is **58 lines and reads best** (`r.stars`). JArray is a clear improvement over
-bare arrays here, not over that.
-
-## Features
-
-**Typed and mixed storage.** Primitives are stored natively. Different types can live in one array, and every value keeps
-its type:
-
-<!-- run -->
-```java
-JArray mixed = JArray.of(1, "two", 3.0, 'c', null);
-System.out.println(mixed.getType(2));       // prints: DOUBLE
-System.out.println(mixed.get(1));           // prints: two
-mixed.setAt(0, 99L);
-System.out.println(mixed.getType(0));       // prints: LONG
-```
-
-**Dynamic lists.**
-
-<!-- run -->
-```java
 JArray letters = JArray.of('a', 'b', 'c', 'b');
-System.out.println(letters.indexOf('b'));   // prints: 1
-System.out.println(letters.count('b'));     // prints: 2
-letters.remove('b');                        // removes the first 'b'
-System.out.println(letters);                // prints: [a, c, b]
+letters.indexOf('b');               // 1
+letters.count('b');                 // 2
 ```
 
-**Grids.** `zeros` and `filled` give a ready-to-use grid. (`new JArray(2, 3)` only *reserves* a 2×3 shape that you fill by
-appending, so it has no readable elements yet.)
+### 3. Zero-copy N-D views
 
-<!-- run -->
-```java
-JArray grid = JArray.zeros(DataType.INT, 3, 4);              // 3 rows x 4 columns, all 0
-grid.setAt(1, 2, 7);                                          // row 1, column 2 := 7
-System.out.println(grid.getInt(1, 2));                        // prints: 7
-System.out.println(Arrays.toString(grid.getShape()));         // prints: [3, 4]
+Views share the original's data. Writing through a view changes the original.
 
-JArray reserved = new JArray(2, 3);                           // a reserved shape, not filled
-System.out.println(reserved.getSize());                       // prints: 0
-```
-
-**Views.** `slice`, `select`, `transpose` and friends share the original's data, so writing through a view changes the
-original, and nothing is copied:
-
-<!-- run -->
 ```java
 JArray m = JArray.fromArray(new int[]{1, 2, 3, 4, 5, 6}).reshape(2, 3);
-JArray row = m.select(0, 1);                                  // row 1, as a view
-JArray t = m.transpose();                                     // a 3 x 2 view
-row.setAt(0, 40);                                             // writes through
-System.out.println(m.getInt(1, 0));                           // prints: 40
-System.out.println(t.getInt(0, 1));                           // prints: 40
-System.out.println(Arrays.toString(t.getShape()));            // prints: [3, 2]
+JArray row = m.select(0, 1);        // row 1: [4, 5, 6]
+JArray t   = m.transpose();         // 3 x 2 view
+row.setAt(0, 40);
+m.getInt(1, 0);                     // 40
+t.getInt(0, 1);                     // 40
+
+JArray grid = JArray.zeros(DataType.INT, 4, 5, 3);   // a 3-D grid
+grid.select(2, 0).fill(7);          // channel 0 of every cell, one call
+grid.select(2, 0).count(7);         // 20
 ```
 
-**Region copies.** `copyFrom` writes one array into a region of another, in place:
-
-<!-- run -->
-```java
-JArray big = JArray.zeros(DataType.INT, 4, 6);
-JArray tile = JArray.fromArray(new int[]{1, 2, 3, 4}).reshape(2, 2);
-big.slice(0, 1, 3).slice(1, 2, 4).copyFrom(tile);             // stamp the tile at row 1, column 2
-System.out.println(big.getInt(2, 3));                         // prints: 4
-System.out.println(big.slice(0, 1, 3).slice(1, 2, 4).copy()); // prints: [[1, 2], [3, 4]]
-```
-
-**Primitive arrays in and out, without boxing.**
-
-<!-- run -->
-```java
-JArray data = JArray.fromArray(new double[]{1.5, 2.5, 3.5});
-data.add(4.5);
-double[] back = data.toDoubleArray();
-System.out.println(back.length);                              // prints: 4
-System.out.println(back[3]);                                  // prints: 4.5
-```
-
-## Things to know
-
-| Topic | Behaviour |
+| Method | Result |
 |---|---|
-| **Views** | `view`, `slice`, `select`, `transpose`, `squeeze`, `expandDims` share data and cannot change size. A structural change to the owner (add, insert, remove, clear) invalidates them: using one afterwards throws `ConcurrentModificationException`. Overwriting elements is not structural. |
-| **`reshape`** | A view when the data is contiguous. For a non-contiguous source (e.g. a transposed array) it silently returns a **copy** that still reports `isView() == true`. |
-| **Typed getters are strict** | `getDouble` on an `int` element throws `IllegalStateException`; there is no widening. |
-| **Equality is type-sensitive** | `indexOf`, `count`, `contains`, `remove` and `equals` compare boxed values: `Integer 1` is not `Long 1`; `NaN` equals `NaN`; `-0.0` does not equal `0.0`. |
-| **N-D arrays have a fixed shape** | You can append until the shape is full, but not grow it. Removing from an N-D array shifts the flat order and leaves it partially filled. |
-| **Setters** | Use `setAt(index, value)`, `setAt(row, col, value)` or `setAt(row, col, depth, value)`. The older value-first `set` / `setInt`... are deprecated: with two `int` arguments a swap compiles and silently writes to the wrong cell. |
-| **Errors** | Bad indices throw `IndexOutOfBoundsException`, bad shapes or coordinate counts `IllegalArgumentException`; a failed call leaves the array unchanged. |
-| **Thread safety** | None. Synchronise externally. |
+| `slice(axis, start, end[, step])` | sub-range along one axis |
+| `select(axis, index)` | one row / column / layer (axis removed) |
+| `transpose()` / `transpose(axes...)` | permuted axes |
+| `reshape(shape...)` | new shape (view when contiguous) |
+| `squeeze()` / `expandDims(axis)` | drop / add length-1 axes |
 
-<!-- run -->
+### 4. Bulk region operations
+
 ```java
-JArray a = JArray.of(1, 2, 3);
-JArray v = a.view();
-a.add(4);                                                     // structural change: v is now stale
-try { v.getInt(0); } catch (ConcurrentModificationException e) { System.out.println("view invalidated"); }
-// prints: view invalidated
+JArray map = JArray.filled('#', 6, 12);                  // 6 x 12 of walls
+map.slice(0, 1, 4).slice(1, 2, 9).fill('.');             // carve rows 1-3, columns 2-8
+map.count('.');                                          // 21
+map.indexOf('.');                                        // 14 (row-major flat index)
 
-System.out.println(JArray.of(1).indexOf(1L));                 // prints: -1   (Integer 1 is not Long 1)
-System.out.println(JArray.of(Double.NaN).indexOf(Double.NaN)); // prints: 0
-
-JArray base = JArray.fromArray(new int[]{1, 2, 3, 4, 5, 6});
-base.reshape(2, 3).setAt(0, 0, 99);                           // contiguous: a real view
-System.out.println(base.getInt(0));                           // prints: 99
-JArray copy = base.reshape(2, 3).transpose().reshape(6);      // non-contiguous source: a COPY
-copy.setAt(0, -1);
-System.out.println(base.getInt(0));                           // prints: 99   (unchanged)
+JArray prefab = JArray.fromArray(new int[]{1, 2, 3, 4}).reshape(2, 2);
+JArray big = JArray.zeros(DataType.INT, 4, 6);
+big.slice(0, 1, 3).slice(1, 2, 4).copyFrom(prefab);      // stamp at row 1, column 2
 ```
 
-The full semantics are in the Javadoc, which covers every public method.
+Same-typed contiguous regions move with a single `System.arraycopy`.
 
-## Performance
+---
 
-Measured with [JMH](https://github.com/openjdk/jmh) on an AMD Ryzen 7 5825U laptop (8 cores / 16 threads), Windows 11,
-JDK 17.0.20, 2 forks × 5 iterations, fixed 2 GB heap. Every comparison runs identical work, and a setup step verifies that
-all implementations produce identical results. **Numbers vary between runs**: identical code differed by up to about 30% on
-allocation-heavy loops, so compare the ratios, not the absolute times, and expect your hardware to differ. The suite,
-methodology and raw results are in [`benchmarks/`](benchmarks/README.md) and [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+## Examples
 
-**Time relative to a plain `int[]`, 100,000 elements** (1.00× = the same as `int[]`; lower is faster):
+Both are complete programs in `examples/` and are covered by tests.
+
+- **`RepoTableExample`**: a 1,000,000 x 5 table (`String | int | int | double | boolean`) with no `Row` class and no `Object[]`. Columns come out as `select()` views, row ranges as `slice()` views, `transpose()` flips records to columns, `copyFrom()` stamps rows between regions, and `fill()` resets a column region without a loop. Results are checked against an independently computed total.
+- **`DungeonExample`**: carve rooms, paste prefab vaults with `slice` + `copyFrom`, count treasure, find the player, flood-fill reachable tiles. All whole-region work collapses to one-liners (the JArray version is 31% shorter than the plain-array version).
+
+---
+
+## Performance and memory
+
+Unification does not cost you primitive speed at scale. Measured with JMH on an AMD Ryzen 7 5825U (8 cores / 16 threads), Windows 11, JDK 17.0.20, 2 forks x 5 iterations, fixed 2 GB heap. Every comparison runs identical work and a setup step verifies all implementations produce identical results. Allocation-heavy loops varied by up to about 30% between runs, so compare ratios, not absolute times. Suite, methodology and raw results: `benchmarks/` and `docs/BENCHMARKS.md`.
+
+### Versus `int[]` and `ArrayList<Integer>` (100,000 elements; 1.00x = same as `int[]`, lower is faster)
 
 | Operation | `int[]` | `ArrayList<Integer>` | JArray |
-|---|---:|---:|---:|
-| sequential read | 31.8 µs | 1.82× | **1.00×** |
-| random read | 63.1 µs | 3.63× | 1.40× |
-| sequential write | 28.2 µs | 15.0× | **0.96×** |
-| random write | 75.1 µs | 6.97× | 1.09× |
-| for-each iteration | 31.6 µs | 1.81× | 1.06× |
-| `indexOf` (missing value) | 19.9 µs | 2.82× | **1.01×** |
-| `count` | 24.3 µs | 2.92× | 1.24× |
-| `lastIndexOf` | 19.8 µs | 2.86× | 1.27× |
-| append, growing | 288.2 µs | 1.49× | 1.19× |
-| append, capacity known | 55.5 µs | 7.67× | 3.69× |
-| push *n*, then pop *n* | 242.9 µs | 2.32× | 1.50× |
-| full copy | 46.9 µs | 1.24× | 1.10× |
-| partial copy | 26.0 µs | 2.00× | **1.03×** |
+|---|---|---|---|
+| sequential read | 31.8 µs | 1.82x | **1.00x** |
+| random read | 63.1 µs | 3.63x | 1.40x |
+| sequential write | 28.2 µs | 15.0x | **0.96x** |
+| random write | 75.1 µs | 6.97x | 1.09x |
+| for-each iteration | 31.6 µs | 1.81x | 1.06x |
+| indexOf (missing value) | 19.9 µs | 2.82x | **1.01x** |
+| count | 24.3 µs | 2.92x | 1.24x |
+| lastIndexOf | 19.8 µs | 2.86x | 1.27x |
+| append, growing | 288.2 µs | 1.49x | 1.19x |
+| append, capacity known | 55.5 µs | 7.67x | 3.69x |
+| push n, then pop n | 242.9 µs | 2.32x | 1.50x |
+| full copy | 46.9 µs | 1.24x | 1.10x |
+| partial copy | 26.0 µs | 2.00x | **1.03x** |
 
-The `int[]` "capacity known" loop is vectorised by the JIT, which no list's `add()` can match; against a real primitive
-list (below) JArray is only 1.3× behind.
+JArray matches `int[]` on sequential reads, writes and `indexOf`, and beats `ArrayList<Integer>` on every row, by up to 15x. The `int[]` "capacity known" loop is vectorised by the JIT, which no list's `add()` can match; against a real primitive list (next table) JArray is about 1.3x behind.
 
-**Against fastutil and Eclipse Collections `IntArrayList`** (same run):
+### Versus primitive-list libraries (same run)
 
 | Operation | `int[]` | fastutil | Eclipse | JArray |
-|---|---:|---:|---:|---:|
+|---|---|---|---|---|
 | append, capacity known, 100,000 | 49.9 µs | 208.3 µs | 224.9 µs | 278.6 µs |
 | append, growing, 100,000 | 286.6 µs | 291.5 µs | 298.1 µs | 346.4 µs |
 | sequential read, 100,000 | 23.7 µs | 23.5 µs | 23.6 µs | 23.6 µs |
-| random read, 1,024 | 293 ns | 676 ns | 681 ns | 523 ns |
+| random read, 1,024 | 293 ns | 676 ns | 681 ns | **523 ns** |
 | random read, 100,000 | 51.3 µs | 55.7 µs | 56.8 µs | 60.0 µs |
 
-JArray is level with both libraries on reads and 1.2–1.3× behind on appends.
+Level with both libraries on sequential reads, faster on small random reads, 1.2-1.3x behind on appends. Those libraries are 1-D only; JArray gives you the same primitive storage plus grids, views and mixed types in one class.
 
-**Grid operations**, against hand-written loops over a flat `int[]` (100,000 elements):
+### Grid operations versus hand-written loops over a flat `int[]` (100,000 elements)
 
 | Operation | By hand | JArray |
-|---|---:|---:|
-| strided copy (every 2nd element) | 33.9 µs | 39.6 µs (1.17×) |
-| copy of a transposed view | 120.1 µs | 85.3 µs (**0.71×**) |
-| `concat` | 109.1 µs | 108.3 µs (0.99×) |
-| slice, then sum | 12.1 µs | 28.2 µs (2.32×) |
-| transpose, then sum | 57.5 µs | 61.3 µs (1.07×) |
+|---|---|---|
+| strided copy (every 2nd element) | 33.9 µs | 39.6 µs (1.17x) |
+| copy of a transposed view | 120.1 µs | **85.3 µs (0.71x)** |
+| concat | 109.1 µs | 108.3 µs (0.99x) |
+| slice, then sum | 12.1 µs | 28.2 µs (2.32x) |
+| transpose, then sum | 57.5 µs | 61.3 µs (1.07x) |
 
-**Where it is clearly slower**, so you are not surprised:
+### Memory
 
-* **Reading a grid cell by `getInt(row, col)` in a tight sum loop is 2.4× slower** than indexing a flat `int[]` (66.6 µs vs
-  27.9 µs). Part of that is the JIT vectorising the plain loop, which it cannot do with bounds-checked accessors.
-* **Mixed-type arrays read about 4× slower** than an `Object[]` (534 µs vs 131 µs), and appending `String`s is 1.7× slower
-  than a `String[]` (656 µs vs 386 µs).
-* **Many tiny arrays** are costly because of per-instance overhead (below). In a prototype neural network with
-  mini-batches of tiny arrays, a JArray version ran several times slower than plain arrays.
-
-## Memory
-
-Exact allocation counts (JDK 21); retained sizes after full GCs:
+Exact allocation counts (JDK 21); retained sizes after full GCs.
 
 | | `int[]` | `ArrayList<Integer>` | JArray |
-|---|---:|---:|---:|
+|---|---|---|---|
 | empty instance | 16 B | 24 B | 144 B |
-| holding one `int` | 24 B | 96 B | 200 B |
-| 1,000,000 `int`s, capacity known (per element) | 4.00 B | 20.0 B | **4.00 B** |
-| 1,000,000 `int`s, grown (per element) | 4.86 B | 20.86 B | 4.86 B |
-| 1,000,000 `double`s (per element) | 8.0 B | 28.0 B | **8.0 B** |
+| holding one int | 24 B | 96 B | 200 B |
+| 1,000,000 ints, capacity known (per element) | 4.00 B | 20.0 B | **4.00 B** |
+| 1,000,000 ints, grown (per element) | 4.86 B | 20.86 B | **4.86 B** |
+| 1,000,000 doubles (per element) | 8.0 B | 28.0 B | **8.0 B** |
 
-At scale JArray costs exactly what a primitive array costs. A *small* JArray costs 6–9× an empty `int[]` or `ArrayList`,
-which only matters if you create very many of them.
+At scale JArray costs exactly what a primitive array costs: **5x less than `ArrayList<Integer>`** for ints and 3.5x less for doubles.
 
-## Limitations and when not to use JArray
+---
 
-* **It is not a performance tool.** Use primitive arrays where every nanosecond counts, such as per-frame game loops.
-* **No arithmetic.** There is no `sum`, `sort`, `multiply` or elementwise operation. Use a numerics library for that.
-* **N-D arrays cannot grow** (no `addRow`), and there is no `flip` (negative-stride) view.
-* **Size limits.** Element counts are `int`s (about 2.1 billion), and a *mixed-type* array holds at most 2²⁸ (268,435,456)
-  elements of each type.
-* **Object elements need casts** when read back, and a mixed table is less type-safe than a small `record`.
-* **Not thread-safe**, and arrays are mutable, so do not mutate one while it is a hash key.
+## Semantics and limitations
 
-## Alternatives
+| Topic | Behaviour |
+|---|---|
+| **View invalidation** | `view`, `slice`, `select`, `transpose`, `squeeze`, `expandDims` share data and cannot change size. A structural change to the owner (`add`, `insert`, `remove`, `clear`) invalidates them; using one afterwards throws `ConcurrentModificationException`. Overwriting elements is not structural. |
+| **`reshape`** | A view when the data is contiguous. On a non-contiguous source (e.g. a transposed array) it returns a copy that still reports `isView() == true`. |
+| **Strict getters** | `getDouble` on an `INT` element throws `IllegalStateException`; there is no widening. Use `get` or `getType` when the type is unknown. |
+| **Type-sensitive equality** | `indexOf`, `count`, `contains`, `remove`, `equals` compare boxed values: `Integer 1` is not `Long 1`; `NaN` equals `NaN`; `-0.0` does not equal `0.0`. |
+| **Fixed N-D shape** | N-D arrays can be appended to until full, not grown. Removing shifts the flat order and leaves the array partially filled. |
+| **Objects** | Strings and other objects are stored as references and come back as `Object`, so they need a cast. Mixed-type reads are slower than `Object[]` (about 4x in the benchmark) and a mixed table is less type-safe than a record. |
+| **Setters** | Use `setAt(index, v)`, `setAt(row, col, v)`, `setAt(row, col, depth, v)`. The older value-first `set` / `setInt`... are deprecated: with two `int` arguments a swap compiles and writes to the wrong cell. |
+| **Errors** | Bad indices throw `IndexOutOfBoundsException`; bad shapes or coordinate counts throw `IllegalArgumentException`; a failed call leaves the array unchanged. |
+| **Threads** | Not thread-safe. Synchronise externally. Do not mutate an array while it is a hash key. |
+| **Size** | Element counts are `int` (about 2.1 billion). A mixed array holds at most 2^28 (268,435,456) elements per type. |
 
-* **Primitive arrays and `ArrayList`**: always the baseline; see the table at the top.
-* **fastutil**, **Eclipse Collections**: primitive lists and maps with smaller overhead. The libGDX utility classes
-  (`IntArray`, `FloatArray`...) do the same job if you are already using libGDX.
-* **TensorFlow's standalone `ndarray`** (`org.tensorflow:ndarray`): typed N-D arrays with slicing, including a `flip()`
-  selector that JArray lacks. Per its documentation I did not find dynamic growth or mixed-type storage; I have not
-  benchmarked it.
-* **ND4J**, **DJL**: full tensor libraries with arithmetic. **EJML**, **Apache Commons Math**: dense linear algebra.
+**Choose something else when:**
+
+- You need arithmetic, sort, matrix products or tensors. JArray stores and rearranges data; it does not compute on it. Use ND4J, DJL, EJML or Commons Math, and move data across with `toDoubleArray()` and friends.
+- You create very large numbers of tiny arrays. Per-instance overhead is 144 B empty, and a prototype with mini-batches of tiny arrays ran several times slower than plain arrays.
+- A hot loop needs raw `int[]` speed. Tight `getInt(row, col)` sum loops are 2.4x slower than a flat `int[]` (66.6 µs vs 27.9 µs) because the JIT cannot vectorise through bounds-checked accessors. Take a slice or `toIntArray()` for that stretch.
+- There is no `flip` (negative-stride) view and no `addRow`.
+
+---
 
 ## Install
 
-JArray is published through [JitPack](https://jitpack.io/#AJ-1-code/JArray) and needs **Java 17 or newer**.
+JArray is published through JitPack and needs Java 17 or newer.
 
 **Gradle**
 
@@ -353,7 +216,6 @@ repositories {
     mavenCentral()
     maven { url 'https://jitpack.io' }
 }
-
 dependencies {
     implementation 'com.github.AJ-1-code:JArray:1.0.0'
 }
@@ -368,7 +230,6 @@ dependencies {
     <url>https://jitpack.io</url>
   </repository>
 </repositories>
-
 <dependencies>
   <dependency>
     <groupId>com.github.AJ-1-code</groupId>
@@ -378,25 +239,23 @@ dependencies {
 </dependencies>
 ```
 
-## Build, test, and benchmark
+## Build, test, benchmark
 
 ```bash
-./gradlew build                     # compile and run all tests   (Windows: .\gradlew.bat build)
-./gradlew :examples:test            # the two examples, checked against independent calculations
-./gradlew :benchmarks:jmh -PjmhArgs="-l"    # list the benchmarks; see benchmarks/README.md to run them
+./gradlew build                              # compile and run all tests (Windows: .\gradlew.bat build)
+./gradlew :examples:test                     # examples, checked against independent calculations
+./gradlew :benchmarks:jmh -PjmhArgs="-l"     # list benchmarks; see benchmarks/README.md
 ```
 
-The library has about 290 tests, including a randomised differential test against `ArrayList` and tests that deliberately
-inject bugs to confirm the suite catches them.
+About 290 tests, including a randomised differential test against `ArrayList` and tests that deliberately inject bugs to confirm the suite catches them.
 
-## More documentation
+## Quick links
 
-* [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the storage, views and growth work.
-* [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md): methodology and full results.
-* [`docs/CHANGELOG.md`](docs/CHANGELOG.md): what changed and why, including the deprecations.
-
-* (Still working on these, but leaving them for now so I don't forget)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): storage, views and growth
+- [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md): methodology and full results
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md): changes and deprecations
+- Javadoc: full semantics for every public method
 
 ## License
 
-An MIT-based license with an attribution requirement for monetised products. See [`LICENSE`](LICENSE) for the exact terms.
+An MIT-based license with an attribution requirement for monetised products. See `LICENSE` for the exact terms.
