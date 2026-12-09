@@ -198,7 +198,7 @@ class SetAtTest {
         }
     }
 
-    // ------------------------------------------------------------------ the old API still works, and is deprecated
+    // ------------------------------------------------------------------ the old API remains supported alongside setAt
 
     @Test void valueFirstMethodsStillWork() {
         JArray a = JArray.of(10, 20, 30);
@@ -206,23 +206,23 @@ class SetAtTest {
         assertEquals(List.of(10, 5, 6), a.toList());
     }
 
-    @Test void everyValueFirstSetterIsDeprecatedAndEverySetAtIsNot() {
-        int deprecated = 0, setAt = 0;
+    @Test void valueFirstAndIndexFirstSettersAreBothSupported() {
+        int valueFirst = 0, setAt = 0;
         for (Method m : JArray.class.getDeclaredMethods()) {
             if (!java.lang.reflect.Modifier.isPublic(m.getModifiers())) continue;
             String n = m.getName();
             boolean valueFirstSetter = (n.equals("set") || n.equals("setFlat") || (n.startsWith("set") && !n.equals("setShape")
                 && !n.equals("setAt") && !n.equals("setFlatAt")));
             if (valueFirstSetter) {
-                assertTrue(m.isAnnotationPresent(Deprecated.class), "value-first setter must be @Deprecated: " + m);
-                deprecated++;
+                assertFalse(m.isAnnotationPresent(Deprecated.class), "value-first setter must remain usable: " + m);
+                valueFirst++;
             }
             if (n.equals("setAt") || n.equals("setFlatAt")) {
                 assertFalse(m.isAnnotationPresent(Deprecated.class), m.toString());
                 setAt++;
             }
         }
-        assertEquals(19, deprecated, "value-first setters");
+        assertEquals(19, valueFirst, "value-first setters");
         assertEquals(19 + 18, setAt, "index-first setters (1-D, N-D array, flat, plus 2-D and 3-D fixed arity)");
     }
 }

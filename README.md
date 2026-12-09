@@ -2,9 +2,9 @@
 
 # JArray
 
-**More than an array. More than a list.**
+**Primitive-backed data structures for Java.**
 
-JArray is a flexible Java data structure that brings together dynamic arrays, primitive storage, mixed data types, and multidimensional array operations.
+JArray is a flexible Java data structure with primitive storage, mixed data types, and multidimensional array operations. JList is its focused, dynamically growing one-dimensional companion. Both extend JData for shared statistics.
 
 Built to make working with data more flexible without sacrificing performance.
 
@@ -21,6 +21,14 @@ It combines the convenience of a dynamically resizable collection with specializ
 
 The goal isn't to replace every Java collection. It's to provide another tool for developers who need more control over how their data is stored and accessed.
 
+### Data structure family
+
+- `JData` provides common counting and numeric reductions: `sum`, `mean`, `median`, `mode`, `min`, `max`, population/sample variance, and standard deviation.
+- `JArray extends JData` provides shaped, multidimensional data, views, slicing, reshape, and transpose. Its historical 1-D growth methods remain supported for source compatibility.
+- `JList extends JData` provides the dedicated dynamically growing one-dimensional API.
+
+Axis reductions remove the chosen axis and return a `JArray`; for a 2×3 array, `sum(0)` has shape `[3]` and `sum(1)` has shape `[2]`. Numeric reductions return `double`; empty/non-numeric input produces a clear `IllegalStateException`, and `mode` chooses the smallest value when values tie.
+
 ### What makes it different?
 
 - **Primitive-first storage:** Store integers, floats, doubles, and other primitive types directly without requiring wrapper objects for every element.
@@ -35,6 +43,8 @@ The goal isn't to replace every Java collection. It's to provide another tool fo
 | Feature | Description |
 |---|---|
 | Dynamic arrays | Automatically resize as elements are added |
+| JData hierarchy | Common base for compatible data structures and future extensions |
+| JList | Dedicated dynamically growing, one-dimensional primitive-backed data structure |
 | Primitive storage | Specialized backing arrays for primitive types |
 | Mixed types | Combine different data types |
 | Multidimensional arrays | Support multiple dimensions |
@@ -45,6 +55,9 @@ The goal isn't to replace every Java collection. It's to provide another tool fo
 | Searching | Find elements and count occurrences |
 | Manipulation | Insert, remove, swap, reverse, and fill |
 | Iteration | Work with elements using Java iteration |
+| Statistics | Sum, mean, median, mode, min/max, population/sample variance, and standard deviation |
+| Axis reductions | Reduce an N-D JArray along a selected axis while preserving the remaining shape |
+| Conversion | Copy between JArray and JList with `toJList()` and `toJArray()` |
 
 ## Performance
 
@@ -57,41 +70,37 @@ Its storage system uses two approaches:
 
 This allows JArray to avoid unnecessary overhead when working with homogeneous primitive data while retaining support for heterogeneous arrays.
 
-### JArray vs. ArrayList
+### Current benchmark run
 
-The following results come from JArray's benchmark suite, comparing it against Java's standard `ArrayList`.
-
-**Test size: 1,000,000 elements**
-
-The chart shows relative performance. A value above 1.0 means JArray was faster; below 1.0 means ArrayList was faster.
-
-```mermaid
-xychart-beta
-    title "JArray speedup compared to ArrayList"
-    x-axis ["Prealloc", "Growth", "Random", "Set", "Search", "Copy", "Insert", "Mixed"]
-    y-axis "Speedup (x)" 0 --> 6.5
-    bar [1.83, 1.56, 3.06, 1.26, 5.97, 1.16, 0.93, 0.71]
-```
-
-**Actual benchmark timings**
+The following results were measured after the JData/JList refactor with the repository's benchmark harness: five warmup rounds and nine measured rounds, Java 25.0.5.1, at 1,000,000 elements.
 
 | Operation | JArray | ArrayList | Result |
 |---|---:|---:|---:|
-| Preallocated append | 2.501 ms | 4.573 ms | JArray 1.83× faster |
-| Automatic-growth append | 4.703 ms | 7.336 ms | JArray 1.56× faster |
-| Random access | 0.482 ms | 1.475 ms | JArray 3.06× faster |
-| Sequential iteration | 0.243 ms | 1.389 ms | JArray 5.72× faster* |
-| Set existing elements | 2.223 ms | 2.812 ms | JArray 1.26× faster |
-| Unsuccessful search | 1.427 ms | 8.515 ms | JArray 5.97× faster |
-| Middle insertion + removal | 1.801 ms | 1.666 ms | ArrayList 1.08× faster |
-| Copy | 6.915 ms | 8.035 ms | JArray 1.16× faster |
-| Mixed-type insertion | 8.730 ms | 6.238 ms | ArrayList 1.40× faster |
+| Preallocated append | 1.681 ms | 7.034 ms | JArray 4.19× faster |
+| Automatic-growth append | 3.075 ms | 5.005 ms | JArray 1.63× faster |
+| Random access | 0.197 ms | 1.368 ms | JArray 6.94× faster |
+| Sequential iteration | 0.107 ms | 1.481 ms | JArray 13.82× faster |
+| Set existing elements | 1.567 ms | 2.543 ms | JArray 1.62× faster |
+| Unsuccessful search | 1.423 ms | 10.123 ms | JArray 7.12× faster |
+| Middle insertion + removal | 1.690 ms | 1.472 ms | ArrayList 1.15× faster |
+| Copy | 8.683 ms | 26.408 ms | JArray 3.04× faster |
+| Mixed-type insertion | 10.703 ms | 4.672 ms | ArrayList 2.29× faster |
 
-*The iteration result is included as reported by the benchmark, but its normalized per-element timing needs further validation.*
+### Before and after the refactor
 
-JArray isn't faster at everything. ArrayList currently has an advantage in mixed-type insertion and middle insertion/removal in this test.
+The previous run used Java 25.0.1 and the current run used Java 25.0.5.1. Both use the same custom harness, but patch-level JVM changes and normal machine variance can affect results; treat this as a useful regression screen, not a formal JMH comparison. Negative percentages mean the refactored version was faster.
 
-The important takeaway is that JArray can offer substantial advantages for certain workloads, especially when working with homogeneous primitive data.
+| Operation | Original JArray | Current JArray | Change |
+|---|---:|---:|---:|
+| Preallocated append | 1.419 ms | 1.681 ms | +18.5% |
+| Automatic-growth append | 4.114 ms | 3.075 ms | -25.2% |
+| Random access | 0.668 ms | 0.197 ms | -70.5% |
+| Sequential iteration | 0.374 ms | 0.107 ms | -71.4% |
+| Set existing elements | 1.673 ms | 1.567 ms | -6.3% |
+| Unsuccessful search | 2.325 ms | 1.423 ms | -38.8% |
+| Middle insertion + removal | 3.947 ms | 1.690 ms | -57.2% |
+| Copy | 12.820 ms | 8.683 ms | -32.3% |
+| Mixed-type insertion | 11.251 ms | 10.703 ms | -4.9% |
 
 ### Memory usage
 
@@ -99,11 +108,11 @@ Approximate heap measurements from the same benchmark suite:
 
 | Elements | JArray | ArrayList |
 |---:|---:|---:|
-| 100,000 | 417 KB | 1,979 KB |
-| 200,000 | 938 KB | 4,119 KB |
-| 1,000,000 | 6,144 KB | 21,857 KB |
+| 100,000 | 417 KB | 2,008 KB |
+| 200,000 | 938 KB | 4,717 KB |
+| 1,000,000 | 6,103 KB | 22,570 KB |
 
-At one million elements, JArray used approximately **72% less memory** in this test.
+At one million elements, JArray used approximately **73% less memory** in this test. The refactor changed retained JArray memory by approximately **0.7%** (6,060 KB to 6,103 KB).
 
 These measurements are approximate heap deltas, not exact object-size measurements. Results can vary with JVM implementation, workload, and runtime conditions.
 
@@ -186,23 +195,24 @@ The official group ID and dependency coordinates will be listed here when public
 
 ```java
 import jarray.JArray;
+import jarray.JList;
 
 public class Example {
     public static void main(String[] args) {
 
-        // Create a dynamic array
-        JArray numbers = new JArray();
+        // Create a dynamic primitive-backed list
+        JList numbers = new JList();
 
         // Add elements
-        numbers.add(10);
-        numbers.add(20);
-        numbers.add(30);
+        numbers.addInt(10);
+        numbers.addInt(20);
+        numbers.addInt(30);
 
         // Retrieve an element
-        System.out.println(numbers.get(1));
+        System.out.println(numbers.getInt(1));
 
         // Change an element
-        numbers.set(99, 1);
+        numbers.setAt(1, 99);
 
         // Insert an element
         numbers.insert(1, 15);
@@ -210,7 +220,10 @@ public class Example {
         // Remove an element
         numbers.removeAt(0);
 
-        System.out.println(numbers);
+        System.out.println(numbers.mean());
+
+        JArray grid = JArray.fromArray(new int[]{1, 2, 3, 4, 5, 6}).reshape(2, 3);
+        System.out.println(grid.sum(0)); // [5.0, 7.0, 9.0]
     }
 }
 ```

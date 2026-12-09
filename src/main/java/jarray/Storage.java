@@ -760,6 +760,21 @@ final class Storage {
         return getPhysical(entryType(entry), entryPhysical(entry));
     }
 
+    /** Reads a numeric element without allocating a wrapper. */
+    double numericAt(int logicalIndex) {
+        int code = metadata == null ? uniformCode : entryType(metadata[logicalIndex]);
+        int physical = metadata == null ? logicalIndex : entryPhysical(metadata[logicalIndex]);
+        switch (code) {
+            case BYTE: return bytes[physical];
+            case SHORT: return shorts[physical];
+            case INT: return ints[physical];
+            case LONG: return longs[physical];
+            case FLOAT: return floats[physical];
+            case DOUBLE: return doubles[physical];
+            default: throw new IllegalStateException("Numeric operations require BYTE, SHORT, INT, LONG, FLOAT, or DOUBLE values.");
+        }
+    }
+
     private Object getPhysical(int code, int physical) {
 
         switch (code) {

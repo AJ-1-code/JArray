@@ -9,10 +9,10 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /**
- * A dynamically sized, typed, N-dimensional array for Java.
+ * A fixed-shape, typed, N-dimensional array for Java.
  *
  * <p>A {@code JArray} stores primitives natively (no boxing), can hold elements of different types in one array,
- * grows on demand like a list, and can be viewed as an N-dimensional grid that you can {@link #slice slice},
+ * preserves legacy one-dimensional growth methods, and can be viewed as an N-dimensional grid that you can {@link #slice slice},
  * {@link #transpose() transpose}, {@link #reshape reshape} and copy in bulk.
  *
  * <h2>Storage</h2>
@@ -65,16 +65,15 @@ import java.util.Objects;
  * </ul>
  *
  * <h2>Setters</h2>
- * <p>The index-first {@code setAt} methods are the supported way to write elements. The older value-first
- * {@code set} / {@code setInt}... methods are deprecated because, with two {@code int} arguments, swapping them
- * compiles and silently writes to the wrong cell.
+ * <p>Both the original value-first {@code set} / {@code setInt} methods and index-first {@code setAt}
+ * methods are supported. New code may prefer {@code setAt} for its less ambiguous argument order.
  *
  * <h2>Choosing it</h2>
  * <p>JArray is a convenience container: it is not faster than primitive arrays, and it has no arithmetic. Use
  * primitive arrays when you need maximum speed, {@code ArrayList} for object collections, a primitive-collections
  * library for the smallest list overhead, and a numerics library for linear algebra. See the project README.
  */
-public class JArray implements Iterable<Object> {
+public class JArray extends JData {
 
     /** Shared, never mutated: the stride array of every 1-D owner. (getStrides() returns a copy.) */
     private static final int[] UNIT_STRIDES = {1};
@@ -958,172 +957,153 @@ public class JArray implements Iterable<Object> {
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, Object)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, Object)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void set(Object value, int index) {
         storage.set(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], Object)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], Object)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void set(Object value, int... indices) {
         storage.set(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setFlatAt(int, Object)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setFlatAt(int, Object)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setFlat(Object value, int flatIndex) {
         storage.set(resolve(flatIndex), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, byte)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, byte)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setByte(byte value, int index) {
         storage.setByte(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], byte)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], byte)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setByte(byte value, int... indices) {
         storage.setByte(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, short)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, short)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setShort(short value, int index) {
         storage.setShort(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], short)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], short)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setShort(short value, int... indices) {
         storage.setShort(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, int)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, int)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setInt(int value, int index) {
         storage.setInt(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], int)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], int)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setInt(int value, int... indices) {
         storage.setInt(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, long)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, long)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setLong(long value, int index) {
         storage.setLong(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], long)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], long)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setLong(long value, int... indices) {
         storage.setLong(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, float)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, float)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setFloat(float value, int index) {
         storage.setFloat(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], float)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], float)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setFloat(float value, int... indices) {
         storage.setFloat(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, double)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, double)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setDouble(double value, int index) {
         storage.setDouble(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], double)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], double)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setDouble(double value, int... indices) {
         storage.setDouble(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, char)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, char)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setChar(char value, int index) {
         storage.setChar(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], char)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], char)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setChar(char value, int... indices) {
         storage.setChar(storageIndex(indices), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int, boolean)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int, boolean)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setBoolean(boolean value, int index) {
         storage.setBoolean(position(index), value);
     }
 
     /**
-     * @deprecated Use {@link #setAt(int[], boolean)}. The value-first argument order is easy to swap by mistake when both
+     * Legacy value-first form; {@link #setAt(int[], boolean)} is the index-first alternative. The argument order is easy to swap when both
      *             arguments are ints (<code>set(1, 2)</code> silently writes 1 at index 2).
      */
-    @Deprecated
     public void setBoolean(boolean value, int... indices) {
         storage.setBoolean(storageIndex(indices), value);
     }
@@ -1856,6 +1836,18 @@ public class JArray implements Iterable<Object> {
         return view ? viewSize : storage.size();
     }
 
+    @Override
+    protected double numericAtFlat(int flatIndex) {
+        return storage.numericAt(resolve(flatIndex));
+    }
+
+    @Override
+    protected int[] statisticalShape() {
+        requireValid();
+        int[] shape = dims();
+        return Arrays.copyOf(shape, shape.length);
+    }
+
     /**
      * The number of dimensions (1 for a 1-D array).
      */
@@ -1910,6 +1902,15 @@ public class JArray implements Iterable<Object> {
      */
     public int[] getStrides() {
         return Arrays.copyOf(strides, strides.length);
+    }
+
+    /** Copies the logical row-major contents to a dynamically growing one-dimensional list. */
+    public JList toJList() {
+        JList result = new JList(getSize());
+        for (int i = 0; i < getSize(); i++) {
+            result.add(getFlat(i));
+        }
+        return result;
     }
 
 
