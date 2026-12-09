@@ -9,6 +9,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /**
+<<<<<<< HEAD
  * A fixed-shape, typed, N-dimensional array for Java.
  *
  * <p>A {@code JArray} stores primitives natively (no boxing), can hold elements of different types in one array,
@@ -72,6 +73,9 @@ import java.util.Objects;
  * <p>JArray is a convenience container: it is not faster than primitive arrays, and it has no arithmetic. Use
  * primitive arrays when you need maximum speed, {@code ArrayList} for object collections, a primitive-collections
  * library for the smallest list overhead, and a numerics library for linear algebra. See the project README.
+=======
+ * A dynamically sized, typed, N-dimensional array for Java.
+>>>>>>> e94e34233f490f4b40feca5ce89e7b372596c58f
  */
 public class JArray extends JData {
 
